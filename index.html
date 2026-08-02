@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>SMDC Leaf — Discounted Sales Report</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f2138">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --navy:#0f2138; --navy2:#16314f; --amber:#e8a33d; --amber-dark:#c4841f;
+    --paper:#f3f0e8; --card:#ffffff; --line:#dcd6c6; --ink:#1b2430; --sub:#5c6b7a;
+    --sc:#2f6f8f; --pwd:#8a4f9e; --good:#2e7d55; --bad:#b3452f; --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Segoe UI',Roboto,Arial,sans-serif;padding-bottom:60px;}
+  header{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);color:#fff;padding:18px 16px 22px;position:sticky;top:0;z-index:10;box-shadow:0 3px 10px rgba(0,0,0,0.25);}
+  .brand{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;}
+  .brand h1{margin:0;font-size:1.15rem;letter-spacing:.03em;}
+  .brand h1 span{color:var(--amber);}
+  .brand small{color:#b9c6d4;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;}
+  .date-row{margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .date-row label{font-size:.78rem;color:#c7d3df;}
+  .date-row input[type=date]{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#fff;padding:7px 10px;border-radius:8px;font-size:.9rem;}
+  main{max-width:820px;margin:0 auto;padding:16px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px;}
+  .card h2{margin:0 0 12px;font-size:.95rem;text-transform:uppercase;letter-spacing:.06em;color:var(--navy2);border-left:4px solid var(--amber);padding-left:8px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .full{grid-column:1/-1;}
+  .field label{display:block;font-size:.72rem;color:var(--sub);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em;}
+  .field input, .field select{width:100%;padding:10px;border:1px solid #c9c2ac;border-radius:8px;font-size:.95rem;background:#fdfcf9;}
+  .field input:focus, .field select:focus{outline:2px solid var(--amber);border-color:var(--amber);}
+  .toggle-row{display:flex;align-items:center;gap:8px;background:#faf7ef;border:1px solid var(--line);border-radius:8px;padding:10px;}
+  .toggle-row input{width:18px;height:18px;}
+  .time-inputs{display:flex;gap:8px;}
+  .time-inputs .field{flex:1;}
+  .preview{display:flex;justify-content:space-between;background:#f6f2e4;border:1px dashed var(--amber-dark);border-radius:8px;padding:10px 12px;margin-top:4px;font-size:.85rem;}
+  .preview b{color:var(--navy2);}
+  button{font-family:inherit;cursor:pointer;border:none;}
+  .btn-add{width:100%;margin-top:14px;padding:13px;background:var(--amber);color:var(--navy);font-weight:700;font-size:.95rem;border-radius:8px;letter-spacing:.02em;}
+  .btn-add:active{background:var(--amber-dark);}
+  table{width:100%;border-collapse:collapse;font-size:.82rem;}
+  thead th{background:var(--navy2);color:#fff;padding:8px 6px;text-align:left;position:sticky;top:0;}
+  tbody td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;}
+  tbody tr:nth-child(even){background:#faf8f2;}
+  tbody tr.saved{opacity:.55;}
+  .tag{display:inline-block;padding:2px 7px;border-radius:20px;font-size:.68rem;font-weight:700;color:#fff;}
+  .tag.SC{background:var(--sc);} .tag.PWD{background:var(--pwd);}
+  .amt{white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .free{color:var(--good);font-weight:700;}
+  .rowbtns{display:flex;gap:6px;}
+  .rowbtns button{background:none;font-size:1rem;padding:2px 4px;border-radius:6px;}
+  .rowbtns button:hover{background:var(--line);}
+  .empty{text-align:center;color:var(--sub);padding:24px;font-size:.85rem;}
+  .table-wrap{overflow-x:auto;}
+  .summary-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  .stat{background:#faf7ef;border:1px solid var(--line);border-radius:8px;padding:10px 12px;}
+  .stat .k{font-size:.7rem;text-transform:uppercase;color:var(--sub);letter-spacing:.05em;}
+  .stat .v{font-size:1.15rem;font-weight:700;color:var(--navy2);margin-top:2px;}
+  .stat.total{grid-column:1/-1;background:var(--navy);color:#fff;}
+  .stat.total .k{color:#b9c6d4;} .stat.total .v{color:var(--amber);font-size:1.4rem;}
+  .action-bar{display:flex;gap:10px;margin-top:4px;}
+  .btn-export{flex:1;padding:13px;background:var(--navy);color:#fff;font-weight:700;border-radius:8px;}
+  .btn-export:disabled{opacity:.5;}
+  .btn-clear{padding:13px 16px;background:#fff;color:var(--bad);border:1px solid var(--bad);border-radius:8px;font-weight:600;}
+  .rule-note{font-size:.72rem;color:var(--sub);margin-top:8px;line-height:1.5;border-top:1px solid var(--line);padding-top:8px;}
+  .file-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .file-btn{flex:1;min-width:180px;padding:12px;background:#fff;border:1.5px dashed var(--steel,#3a5a78);border-radius:8px;text-align:center;font-weight:600;color:var(--navy2);}
+  .file-status{font-size:.8rem;padding:8px 10px;border-radius:8px;background:#eef4ef;color:var(--good);border:1px solid #cfe4d2;}
+  .file-status.none{background:#f6f2e4;color:var(--sub);border-color:var(--line);}
+  #fileInput{display:none;}
+  #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:10px 18px;border-radius:30px;font-size:.85rem;opacity:0;transition:.25s;pointer-events:none;z-index:50;max-width:90%;text-align:center;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Luv<span>Park</span> — Discounted Sales</h1>
+    <small>SMDC Leaf Residences</small>
+  </div>
+  <div class="date-row">
+    <label for="reportDate">Report date</label>
+    <input type="date" id="reportDate">
+  </div>
+</header>
+
+<main>
+
+  <section class="card">
+    <h2>Google Sheet Sync</h2>
+    <div class="field full">
+      <label>Apps Script Web App URL</label>
+      <input type="text" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    </div>
+    <div class="file-status none" id="syncStatus" style="margin-top:10px;">No URL saved yet — paste your deployed script link above.</div>
+  </section>
+
+  <section class="card">
+    <h2>Your Excel File (optional / offline backup)</h2>
+    <div class="file-row">
+      <button class="file-btn" id="fileBtn">📂 Load existing DscSRLeaf.xlsx</button>
+      <input type="file" id="fileInput" accept=".xlsx">
+    </div>
+    <div class="file-status none" id="fileStatus" style="margin-top:10px;">No file loaded — entries will be saved into a fresh copy of the template.</div>
+  </section>
+
+  <section class="card">
+    <h2>Add Entry</h2>
+    <div class="grid">
+      <div class="field full"><label>Plate number</label><input type="text" id="plate" placeholder="e.g. NKU5876" autocapitalize="characters"></div>
+      <div class="field"><label>Discount type</label><select id="discountType"><option value="SC">Senior Citizen</option><option value="PWD">PWD</option></select></div>
+      <div class="field"><label>Vehicle type</label><select id="vehicleType"><option value="C">Car</option><option value="MC">Motorcycle</option></select></div>
+      <div class="full">
+        <label style="display:block;font-size:.72rem;color:var(--sub);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em;">Parking duration</label>
+        <div class="time-inputs">
+          <div class="field"><label>Hours</label><input type="number" id="h" min="0" value="0" inputmode="numeric"></div>
+          <div class="field"><label>Minutes</label><input type="number" id="m" min="0" max="59" value="0" inputmode="numeric"></div>
+        </div>
+      </div>
+      <div class="full toggle-row"><input type="checkbox" id="overnight"><label for="overnight" style="margin:0;text-transform:none;font-size:.85rem;color:var(--ink);">Overnight charge applies (flat ₱300)</label></div>
+      <div class="field"><label>In-charge</label><input type="text" id="incharge" placeholder="Staff name"></div>
+      <div class="field"><label>Remarks</label><input type="text" id="remarks" placeholder="Optional"></div>
+      <div class="full preview" id="preview">
+        <span>Regular: <b id="prevReg">₱0.00</b></span>
+        <span>After discount: <b id="prevDisc">₱0.00</b></span>
+      </div>
+    </div>
+    <button class="btn-add" id="addBtn">+ Add to Report</button>
+  </section>
+
+  <section class="card">
+    <h2>Entries this session (<span id="entryCount">0</span>)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Plate</th><th>Type</th><th>Veh</th><th>Time</th><th>Regular</th><th>After Disc.</th><th>In-charge</th><th></th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="8" class="empty">No entries yet for this date.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Summary (this session)</h2>
+    <div class="summary-grid">
+      <div class="stat"><div class="k">Senior (Car / MC)</div><div class="v" id="scCount">0 / 0</div></div>
+      <div class="stat"><div class="k">PWD (Car / MC)</div><div class="v" id="pwdCount">0 / 0</div></div>
+      <div class="stat"><div class="k">Senior regular total</div><div class="v" id="scAmt">₱0.00</div></div>
+      <div class="stat"><div class="k">PWD regular total</div><div class="v" id="pwdAmt">₱0.00</div></div>
+      <div class="stat"><div class="k">Total parked time</div><div class="v" id="totalTime">0:00</div></div>
+      <div class="stat"><div class="k">Total after discount</div><div class="v" id="totalDisc">₱0.00</div></div>
+      <div class="stat total"><div class="k">Total regular amount</div><div class="v" id="grandTotal">₱0.00</div></div>
+    </div>
+    <div class="rule-note" id="ruleNote"></div>
+  </section>
+
+  <div class="action-bar">
+    <button class="btn-export" id="syncBtn">☁️ Sync to Google Sheet</button>
+  </div>
+  <div class="action-bar">
+    <button class="btn-export" id="saveBtn">💾 Save into Excel file</button>
+    <button class="btn-clear" id="clearBtn">Clear day</button>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let entries = [];
+let currentDate = todayStr();
+let loadedWB = null, loadedSheetName = null, loadedFileName = null;
+const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzZtezgsSTvxvMP4hxqlLhhqvGmAedrkSqoBE8cyhWiPn3Y6hOCCVLSpU5wCRaC2I9h/exec';
+let scriptUrl = localStorage.getItem('luvpark_script_url') || DEFAULT_SCRIPT_URL;
+
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function storageKey(date){ return 'luvpark_discount_'+date; }
+
+function loadEntries(date){
+  try{ const raw = localStorage.getItem(storageKey(date)); entries = raw ? JSON.parse(raw) : []; }
+  catch(e){ entries = []; }
+  render();
+}
+function saveEntriesLocal(){
+  try{ localStorage.setItem(storageKey(currentDate), JSON.stringify(entries)); }catch(e){}
+}
+
+// ---- fee logic (car: reset-on-excess; motorcycle: flat 12-hr blocks on total duration) ----
+const FREE_HOURS = 5;
+const VAT_DIVISOR = 1.12;
+
+function carFee(hours){
+  if(hours<=0) return 0;
+  if(hours<=2) return 60;
+  return 60 + 30*Math.ceil(hours-2);
+}
+function regularCarFee(hours){
+  if(hours<=0) return 0;
+  const fullBlocks = Math.floor(hours/FREE_HOURS);
+  const remainder = hours - fullBlocks*FREE_HOURS;
+  return fullBlocks*150 + carFee(remainder);
+}
+function mcBlocks(hours){
+  if(hours<=0) return 0;
+  return Math.ceil(hours/12);
+}
+function computeFees(totalMinutes, vehicleType, overnight){
+  const hours = totalMinutes/60;
+  let regular, discounted;
+  if(vehicleType === 'MC'){
+    const blocks = mcBlocks(hours);
+    regular = 60*blocks + (overnight?300:0);
+    discounted = hours<=FREE_HOURS ? 0 : Math.round((regular/VAT_DIVISOR)*100)/100;
+  } else {
+    regular = regularCarFee(hours) + (overnight?300:0);
+    if(hours<=FREE_HOURS){
+      discounted = 0;
+    } else {
+      const excessHours = hours - FREE_HOURS;
+      const resetFee = regularCarFee(excessHours) + (overnight?300:0);
+      discounted = Math.round((resetFee/VAT_DIVISOR)*100)/100;
+    }
+  }
+  return {regular, discounted};
+}
+function fmtTime(totalMinutes){
+  const h = Math.floor(totalMinutes/60), m = Math.round(totalMinutes%60);
+  return h+':'+String(m).padStart(2,'0');
+}
+function peso(n){ return '₱'+n.toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+function updatePreview(){
+  const mins = getMinutes();
+  const overnight = $('overnight').checked;
+  const vehicleType = $('vehicleType').value;
+  const {regular, discounted} = computeFees(mins, vehicleType, overnight);
+  $('prevReg').textContent = peso(regular);
+  $('prevDisc').textContent = discounted===0 ? 'FREE (₱0.00)' : peso(discounted);
+}
+function getMinutes(){
+  const h = parseInt($('h').value)||0, m = parseInt($('m').value)||0;
+  return h*60+m;
+}
+['h','m','overnight'].forEach(id=>$(id).addEventListener('input',updatePreview));
+$('vehicleType').addEventListener('change', updatePreview);
+
+$('addBtn').addEventListener('click', ()=>{
+  const plate = $('plate').value.trim().toUpperCase();
+  if(!plate){ toast('Enter a plate number'); $('plate').focus(); return; }
+  const mins = getMinutes();
+  if(mins<=0){ toast('Enter a parking duration'); return; }
+  const overnight = $('overnight').checked;
+  const discountType = $('discountType').value;
+  const vehicleType = $('vehicleType').value;
+  const {regular, discounted} = computeFees(mins, vehicleType, overnight);
+
+  entries.push({ plate, discountType, vehicleType, mins, overnight,
+    incharge: $('incharge').value.trim(), remarks: $('remarks').value.trim(),
+    regular, discounted, saved:false });
+  saveEntriesLocal(); render();
+  $('plate').value=''; $('h').value=0; $('m').value=0; $('overnight').checked=false; $('remarks').value='';
+  updatePreview(); toast('Entry added'); $('plate').focus();
+});
+
+function deleteEntry(i){
+  if(entries[i].saved){ toast('Already saved to Excel — remove it in the spreadsheet instead'); return; }
+  if(!confirm('Remove this entry?')) return;
+  entries.splice(i,1); saveEntriesLocal(); render();
+}
+
+function render(){
+  $('entryCount').textContent = entries.length;
+  const tbody = $('tbody');
+  if(entries.length===0){
+    tbody.innerHTML = '<tr><td colspan="8" class="empty">No entries yet for this date.</td></tr>';
+  } else {
+    tbody.innerHTML = entries.map((e,i)=>`
+      <tr class="${e.saved?'saved':''}">
+        <td>${e.plate}</td>
+        <td><span class="tag ${e.discountType}">${e.discountType}</span></td>
+        <td>${e.vehicleType}</td>
+        <td>${fmtTime(e.mins)}${e.overnight?' 🌙':''}</td>
+        <td class="amt">${peso(e.regular)}</td>
+        <td class="amt ${e.discounted===0?'free':''}">${peso(e.discounted)}</td>
+        <td>${e.incharge||'—'}</td>
+        <td class="rowbtns">${e.saved?'✅':`<button onclick="deleteEntry(${i})" title="Delete">🗑</button>`}</td>
+      </tr>`).join('');
+  }
+  let scCar=0,scMc=0,pwdCar=0,pwdMc=0,scAmt=0,pwdAmt=0,totalTime=0,totalDisc=0,totalReg=0;
+  entries.forEach(e=>{
+    totalTime+=e.mins; totalReg+=e.regular; totalDisc+=e.discounted;
+    if(e.discountType==='SC'){ scAmt+=e.regular; e.vehicleType==='C'?scCar++:scMc++; }
+    else { pwdAmt+=e.regular; e.vehicleType==='C'?pwdCar++:pwdMc++; }
+  });
+  $('scCount').textContent = scCar+' / '+scMc;
+  $('pwdCount').textContent = pwdCar+' / '+pwdMc;
+  $('scAmt').textContent = peso(scAmt);
+  $('pwdAmt').textContent = peso(pwdAmt);
+  $('totalTime').textContent = fmtTime(totalTime);
+  $('totalDisc').textContent = peso(totalDisc);
+  $('grandTotal').textContent = peso(totalReg);
+  $('ruleNote').textContent = `Rule: Car — ₱60 first 2 hrs, +₱30/hr after (rounded up); resets to that same scale every ${FREE_HOURS} hrs of total duration (so 6 hrs = ₱150 for the first 5 + ₱60 for the new block). SC/PWD: free for the first ${FREE_HOURS} hrs, then billed the same way on the excess time, +₱300 if overnight, then ÷${VAT_DIVISOR} for VAT. Motorcycle — flat ₱60 per started 12-hr block on the full duration; free if ≤${FREE_HOURS} hrs, otherwise the full block amount ÷${VAT_DIVISOR}.`;
+  $('saveBtn').disabled = entries.every(e=>e.saved);
+}
+
+// ---- Google Sheet sync ----
+function refreshSyncStatus(){
+  const el = $('syncStatus');
+  if(scriptUrl){
+    el.classList.remove('none');
+    el.textContent = 'Sheet sync ready — link is built in, no need to paste it again.';
+  } else {
+    el.classList.add('none');
+    el.textContent = 'No URL saved yet — paste your deployed script link above.';
+  }
+}
+$('scriptUrl').value = scriptUrl;
+refreshSyncStatus();
+$('scriptUrl').addEventListener('change', ()=>{
+  scriptUrl = $('scriptUrl').value.trim();
+  localStorage.setItem('luvpark_script_url', scriptUrl);
+  refreshSyncStatus();
+  toast(scriptUrl ? 'Sync URL saved' : 'Sync URL cleared');
+});
+
+$('syncBtn').addEventListener('click', async ()=>{
+  const pending = entries.filter(e=>!e.saved);
+  if(pending.length===0){ toast('Nothing new to sync'); return; }
+  if(!scriptUrl){ toast('Paste your Apps Script URL above first'); $('scriptUrl').focus(); return; }
+
+  $('syncBtn').disabled = true;
+  $('syncBtn').textContent = 'Syncing…';
+  try{
+    const payload = {
+      date: currentDate,
+      entries: pending.map(e=>({
+        plate:e.plate, discountType:e.discountType, vehicleType:e.vehicleType,
+        mins:e.mins, overnight:e.overnight, incharge:e.incharge, remarks:e.remarks
+      }))
+    };
+    const res = await fetch(scriptUrl, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'}, // avoids CORS preflight against Apps Script
+      body: JSON.stringify(payload)
+    });
+    const text = await res.text();
+    let data;
+    try{ data = JSON.parse(text); }catch(e){ throw new Error('Unexpected response: '+text.slice(0,120)); }
+    if(!data.ok) throw new Error(data.error || 'Script returned an error');
+
+    pending.forEach(e=> e.saved = true);
+    saveEntriesLocal(); render();
+    toast(`Synced ${data.written} row(s) to the Sheet${data.skipped?(' — '+data.skipped+' skipped, sheet full'):''}`);
+  }catch(err){
+    console.error(err);
+    toast('Sync failed: '+err.message);
+  }finally{
+    $('syncBtn').disabled = false;
+    $('syncBtn').textContent = '☁️ Sync to Google Sheet';
+  }
+});
+
+// ---- load existing Excel ----
+$('fileBtn').addEventListener('click', ()=> $('fileInput').click());
+$('fileInput').addEventListener('change', async (ev)=>{
+  const file = ev.target.files[0];
+  if(!file) return;
+  try{
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, {type:'array', cellFormula:true});
+    const sheetName = wb.SheetNames[0];
+    const ws = wb.Sheets[sheetName];
+    loadedWB = wb; loadedSheetName = sheetName; loadedFileName = file.name;
+    const status = $('fileStatus');
+    status.classList.remove('none');
+    status.textContent = `Loaded "${file.name}" — new entries will be appended after existing rows.`;
+    render(); updatePreview();
+    toast('File loaded');
+  }catch(err){
+    console.error(err);
+    toast('Could not read that file — is it the right .xlsx?');
+  }
+  ev.target.value = '';
+});
+
+// ---- build a fresh template matching your workbook structure ----
+function buildFreshTemplate(){
+  const wb = XLSX.utils.book_new();
+  const ws = {};
+  const set = (addr, v, extra) => { ws[addr] = Object.assign({}, typeof v==='number' ? {t:'n',v} : {t:'s',v}, extra||{}); };
+  set('A1','SMDC LEAF (DISCOUNTED SALES REPORT)');
+  set('J1','ASSUMPTIONS');
+  set('J2','Free 5-hr allowance value (Php)'); set('K2',150);
+  set('J3','VAT divisor (12% VAT)'); set('K3',1.12);
+  ['A3','B3','C3','D3','E3','F3','G3','H3'].forEach((c,i)=>{
+    set(c, ['PLATE','DISCOUNT TYPE','VEHICLE TYPE','TIME WITH\nOVERNIGHT CHARGES','REGULAR AMOUNT','AFTER DISCOUNTED','INCHARGE','REMARKS'][i]);
+  });
+  for(let r=4;r<=31;r++){
+    ws['E'+r] = {t:'n', v:0};
+    ws['F'+r] = {t:'n', f:`ROUND(MAX(E${r}-$K$2,0)/$K$3,2)`};
+  }
+  set('A32','TOTAL');
+  ws['B32'] = {t:'n', f:'COUNTA(A4:A31)'};
+  ws['D32'] = {t:'n', f:'SUM(D4:D31)'};
+  ws['E32'] = {t:'n', f:'SUM(E4:E31)'};
+  ws['F32'] = {t:'n', f:'SUM(F4:F31)'};
+  set('A35','AMOUNT PER DISCOUNT TYPE');
+  set('A36','TYPE'); set('B36','CAR'); set('C36','MC'); set('D36','TOTAL'); set('F36','DATE'); set('G36','');
+  set('A37','SENIOR');
+  ws['B37']={t:'n',f:'COUNTIFS($B$4:$B$31,"SC",$C$4:$C$31,"C")'};
+  ws['C37']={t:'n',f:'COUNTIFS($B$4:$B$31,"SC",$C$4:$C$31,"MC")'};
+  ws['D37']={t:'n',f:'B37+C37'};
+  set('F37','SC'); ws['G37']={t:'n',f:'SUMIFS($E$4:$E$31,$B$4:$B$31,"SC")'};
+  set('A38','PWD');
+  ws['B38']={t:'n',f:'COUNTIFS($B$4:$B$31,"PWD",$C$4:$C$31,"C")'};
+  ws['C38']={t:'n',f:'COUNTIFS($B$4:$B$31,"PWD",$C$4:$C$31,"MC")'};
+  ws['D38']={t:'n',f:'B38+C38'};
+  set('F38','PWD'); ws['G38']={t:'n',f:'SUMIFS($E$4:$E$31,$B$4:$B$31,"PWD")'};
+  set('A39','TOTAL');
+  ws['B39']={t:'n',f:'B37+B38'}; ws['C39']={t:'n',f:'C37+C38'}; ws['D39']={t:'n',f:'D37+D38'};
+  set('F39','TOTAL AMOUNT'); ws['G39']={t:'n',f:'G37+G38'};
+  set('F40','TOTAL AFTER DISCOUNTED'); ws['G40']={t:'n',f:'F32'};
+  set('A42','AFTER DISCOUNTED FORMULA: =ROUND(MAX(Regular Amount - Free Allowance, 0) / VAT Divisor, 2). SC/PWD get free parking up to the allowance value (cell K2); any amount charged beyond that is net of VAT (divided by cell K3).');
+  ws['!merges'] = [ {s:{r:0,c:0},e:{r:0,c:7}}, {s:{r:41,c:0},e:{r:41,c:7}} ];
+  ws['!ref'] = 'A1:K42';
+  ws['!cols'] = [{wch:12},{wch:14},{wch:12},{wch:16},{wch:14},{wch:15},{wch:12},{wch:18},null,{wch:24},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Discounted Sales Report');
+  return {wb, sheetName:'Discounted Sales Report'};
+}
+
+// ---- save (append) into workbook and download ----
+$('saveBtn').addEventListener('click', ()=>{
+  const pending = entries.filter(e=>!e.saved);
+  if(pending.length===0){ toast('Nothing new to save'); return; }
+
+  let wb, sheetName;
+  if(loadedWB){ wb = loadedWB; sheetName = loadedSheetName; }
+  else { const built = buildFreshTemplate(); wb = built.wb; sheetName = built.sheetName; }
+  const ws = wb.Sheets[sheetName];
+
+  // find next empty row in A4:A31
+  let nextRow = 4;
+  while(nextRow<=31 && ws['A'+nextRow] && ws['A'+nextRow].v){ nextRow++; }
+  const capacity = 31 - nextRow + 1;
+  if(pending.length > capacity){
+    alert(`Only ${capacity} row(s) left in this template (max 28 entries per file). Save what fits, then start a new copy of the file for the rest.`);
+    if(capacity<=0) return;
+  }
+  const toWrite = pending.slice(0, Math.max(capacity,0));
+
+  toWrite.forEach((e)=>{
+    const r = nextRow;
+    ws['A'+r] = {t:'s', v:e.plate};
+    ws['B'+r] = {t:'s', v:e.discountType};
+    ws['C'+r] = {t:'s', v:e.vehicleType};
+    ws['D'+r] = {t:'n', v: e.mins/1440, z:'h:mm'};
+    ws['E'+r] = {t:'n', v: e.regular};
+    ws['F'+r] = {t:'n', v: e.discounted};
+    ws['G'+r] = {t:'s', v: e.incharge||''};
+    ws['H'+r] = {t:'s', v: e.remarks||''};
+    nextRow++;
+  });
+
+  // fix summary formula ranges so they cover the full 4:31 range (was hardcoded to 4:20 in the original)
+  ws['B32'] = {t:'n', f:'COUNTA(A4:A31)'};
+  ws['B37'] = {t:'n', f:'COUNTIFS($B$4:$B$31,"SC",$C$4:$C$31,"C")'};
+  ws['C37'] = {t:'n', f:'COUNTIFS($B$4:$B$31,"SC",$C$4:$C$31,"MC")'};
+  ws['B38'] = {t:'n', f:'COUNTIFS($B$4:$B$31,"PWD",$C$4:$C$31,"C")'};
+  ws['C38'] = {t:'n', f:'COUNTIFS($B$4:$B$31,"PWD",$C$4:$C$31,"MC")'};
+  ws['G37'] = {t:'n', f:'SUMIFS($E$4:$E$31,$B$4:$B$31,"SC")'};
+  ws['G38'] = {t:'n', f:'SUMIFS($E$4:$E$31,$B$4:$B$31,"PWD")'};
+
+  // update date cell
+  const dateObj = new Date(currentDate+'T00:00:00');
+  const niceDate = dateObj.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+  ws['G36'] = {t:'s', v: niceDate};
+
+  ws['!ref'] = 'A1:K42';
+
+  toWrite.forEach(e=> e.saved = true);
+  saveEntriesLocal(); render();
+
+  const filename = loadedFileName || ('DscSRLeaf_'+currentDate+'.xlsx');
+  XLSX.writeFile(wb, filename);
+  toast(`Saved ${toWrite.length} row(s) — downloaded "${filename}". Replace your old file with this one.`);
+});
+
+$('clearBtn').addEventListener('click', ()=>{
+  if(entries.length===0) return;
+  if(!confirm('Clear all entries for '+currentDate+' from this app? (Rows already saved to Excel are not affected.)')) return;
+  entries = []; saveEntriesLocal(); render(); toast('Cleared');
+});
+
+$('reportDate').addEventListener('change', e=>{ currentDate = e.target.value || todayStr(); loadEntries(currentDate); });
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+$('reportDate').value = currentDate;
+loadEntries(currentDate);
+updatePreview();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.log('SW failed', err));
+  });
+}
+</script>
+</body>
+</html>
